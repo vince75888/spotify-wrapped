@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>@John — 2026 Wrapped</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+<script>
+  /* Set theme before first paint: saved choice wins, else follow the OS. */
+  (function () {
+    try {
+      var saved = localStorage.getItem("wrapped-theme");
+      var sysLight = window.matchMedia("(prefers-color-scheme: light)").matches;
+      document.documentElement.setAttribute("data-theme", saved || (sysLight ? "light" : "dark"));
+    } catch (e) {
+      document.documentElement.setAttribute("data-theme", "dark");
+    }
+  })();
+</script>
+<style>
+  /* ---- Spotify-dark (default) ---- */
+  :root, [data-theme="dark"] {
+    --green: #1db954;        /* Spotify accent */
+    --ink: #ffffff;          /* headlines */
+    --muted: #b3b3b3;        /* secondary text */
+    --page-bg: #000000;
+    --card-bg: radial-gradient(120% 60% at 50% 0%, rgba(29,185,84,.18), transparent 60%), #191414;
+    --card-shadow: 0 30px 80px rgba(0,0,0,.6);
+    --line: rgba(255,255,255,.10);
+    --line-soft: rgba(255,255,255,.06);
+    --line-strong: rgba(255,255,255,.18);
+    --fill: rgba(255,255,255,.05);
+    --trait-border: rgba(255,255,255,.25);
+    --ring-track: rgba(255,255,255,.06);
+    --toggle-track: rgba(255,255,255,.20);
+    --toggle-knob: #ffffff;
+    --toggle-icon: #191414;
+    /* genre ring scale: #1 pops green, the rest recede in white */
+    --r0: #1db954;
+    --r1: rgba(255,255,255,.82);
+    --r2: rgba(255,255,255,.62);
+    --r3: rgba(255,255,255,.46);
+    --r4: rgba(255,255,255,.34);
+    --r5: rgba(255,255,255,.24);
+  }
+
+  /* ---- Editorial-light (warm paper) ---- */
+  [data-theme="light"] {
+    --green: #15833c;        /* darkened for contrast on cream */
+    --ink: #1a1a1a;
+    --muted: #6b6b6b;
+    --page-bg: #ece7df;
+    --card-bg: radial-gradient(120% 60% at 50% 0%, rgba(29,185,84,.10), transparent 55%), #faf7f2;
+    --card-shadow: 0 24px 60px rgba(60,50,40,.18);
+    --line: rgba(0,0,0,.12);
+    --line-soft: rgba(0,0,0,.08);
+    --line-strong: rgba(0,0,0,.16);
+    --fill: rgba(0,0,0,.04);
+    --trait-border: rgba(0,0,0,.22);
+    --ring-track: rgba(0,0,0,.07);
+    --toggle-track: rgba(0,0,0,.16);
+    --toggle-knob: #ffffff;
+    --toggle-icon: #c98a00;
+    /* genre ring scale: #1 stays brand green, the rest recede in ink */
+    --r0: #1db954;
+    --r1: rgba(26,26,26,.80);
+    --r2: rgba(26,26,26,.58);
+    --r3: rgba(26,26,26,.42);
+    --r4: rgba(26,26,26,.30);
+    --r5: rgba(26,26,26,.20);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  /* smooth cross-fade when the theme flips */
+  body, .card, .stat, .trait, .row,
+  .ring-bg, .legend span, .head .since, .head .who,
+  .bignum, .unit, .stat .l, .row .meta {
+    transition: background-color .45s ease, color .45s ease,
+                border-color .45s ease, stroke .45s ease;
+  }
+  body {
+    font-family: "Montserrat", "Circular", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+    background: var(--page-bg);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 24px 12px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---------- STORY CARD ---------- */
+  .card {
+    position: relative;
+    width: min(440px, 100%);
+    background: var(--card-bg);
+    border-radius: 26px;
+    padding: 20px 28px 36px;
+    box-shadow: var(--card-shadow);
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(18px) scale(.99);
+    transition: opacity .6s ease, transform .6s ease;
+  }
+  .card.in { opacity: 1; transform: none; }
+
+  /* story progress segments */
+  .progress { display: flex; gap: 6px; margin-bottom: 22px; }
+  .progress span {
+    flex: 1; height: 3px; border-radius: 999px;
+    background: var(--line-strong);
+    overflow: hidden; position: relative;
+  }
+  .progress span::after {
+    content: ""; position: absolute; inset: 0;
+    background: var(--ink); transform: scaleX(0); transform-origin: left;
+    transition: transform .5s ease;
+  }
+  .progress span.fill::after { transform: scaleX(1); }
+
+  /* header */
+  .head { display: flex; align-items: center; gap: 12px; margin-bottom: 26px; }
+  .head img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+  .head .who { font-weight: 800; font-size: .95rem; line-height: 1.1; }
+  .head .since { color: var(--muted); font-size: .72rem; font-weight: 600; }
+  .head .year { margin-left: auto; font-size: .68rem; font-weight: 800; letter-spacing: .16em; color: var(--green); }
+
+  /* theme pill switch */
+  .theme-toggle {
+    flex: none; margin-left: 12px; padding: 0; border: none; cursor: pointer;
+    width: 52px; height: 28px; border-radius: 999px;
+    background: var(--toggle-track); position: relative;
+    transition: background-color .4s ease;
+  }
+  .theme-toggle:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+  .theme-toggle .knob {
+    position: absolute; top: 3px; left: 3px;
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--toggle-knob); color: var(--toggle-icon);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 1px 3px rgba(0,0,0,.3);
+    transition: transform .4s cubic-bezier(.4,1.4,.5,1), color .4s ease;
+  }
+  [data-theme="light"] .theme-toggle .knob { transform: translateX(24px); }
+  .theme-toggle .knob svg { width: 13px; height: 13px; }
+  .theme-toggle .icon-sun { display: none; }
+  [data-theme="light"] .theme-toggle .icon-sun { display: block; }
+  [data-theme="light"] .theme-toggle .icon-moon { display: none; }
+
+  .eyebrow {
+    text-transform: uppercase; letter-spacing: .16em;
+    font-size: .68rem; font-weight: 800; color: var(--green);
+    margin-bottom: 10px;
+  }
+
+  /* reveal helper */
+  .reveal { opacity: 0; transform: translateY(20px); transition: opacity .6s cubic-bezier(.2,.8,.2,1), transform .6s cubic-bezier(.2,.8,.2,1); }
+  .reveal.in { opacity: 1; transform: none; }
+
+  /* ---------- HERO: PERSONALITY ---------- */
+  .hero { text-align: left; }
+  .hero .archetype {
+    font-size: clamp(2.4rem, 11vw, 3.2rem);
+    font-weight: 900; line-height: 1; letter-spacing: -.02em;
+    color: var(--green);
+  }
+  .hero .tagline { color: var(--ink); font-size: 1rem; font-weight: 500; margin-top: 14px; opacity: .9; }
+  .traits { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .trait {
+    padding: .45rem 1rem; border: 1px solid var(--trait-border);
+    border-radius: 999px; font-weight: 700; font-size: .78rem; color: var(--ink);
+  }
+
+  /* ---------- DIVIDERS ---------- */
+  .divider { height: 1px; background: var(--line); margin: 30px 0; }
+  .break {
+    display: flex; align-items: center; gap: 14px; margin: 36px 0 30px;
+  }
+  .break::before, .break::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .break i { width: 26px; height: 4px; border-radius: 999px; background: var(--green); }
+
+  /* ---------- MINUTES ---------- */
+  .minutes { text-align: left; }
+  .bignum { font-size: clamp(3rem, 16vw, 4.6rem); font-weight: 900; line-height: .9; letter-spacing: -.03em; color: var(--ink); }
+  .unit { display: block; color: var(--muted); font-size: .9rem; font-weight: 500; margin-top: 10px; }
+  .unit b { color: var(--ink); font-weight: 700; }
+
+  /* ---------- STAT ROW ---------- */
+  .stat-row { display: flex; gap: 10px; margin-top: 24px; }
+  .stat { flex: 1; background: var(--fill); border-radius: 12px; padding: 16px 10px; text-align: center; }
+  .stat .n { font-size: 1.5rem; font-weight: 800; color: var(--ink); }
+  .stat .l { color: var(--muted); font-size: .68rem; font-weight: 600; margin-top: 4px; line-height: 1.2; }
+
+  /* ---------- TOP ARTISTS ---------- */
+  .artists { text-align: left; margin-top: 30px; }
+  .row { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+  .row:last-child { border-bottom: none; }
+  .row .rank { font-size: 1rem; font-weight: 800; color: var(--muted); width: 18px; }
+  .row .name { flex: 1; font-size: 1.02rem; font-weight: 700; }
+  .row .meta { color: var(--muted); font-size: .8rem; font-weight: 600; }
+
+  /* ---------- GENRE RINGS ---------- */
+  .genres { text-align: left; }
+  .rings-wrap { display: flex; flex-direction: column; align-items: center; }
+  .rings { width: min(260px, 70%); }
+  .ring-bg { fill: none; stroke: var(--ring-track); }
+  .ring { fill: none; stroke-linecap: round; transition: stroke-dashoffset 1.1s cubic-bezier(.2,.8,.2,1); }
+  /* continuous orbital rotation, solar-system style (each ring its own speed) */
+  @keyframes orbit { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
+  .ring-grp { transform-box: view-box; transform-origin: center; }
+  .ring-grp.spin { animation: orbit linear infinite both; }
+  .planet { opacity: 0; transition: opacity .5s ease; }
+  .planet.lit { opacity: 1; }
+  .c-pct { font: 900 28px "Montserrat", sans-serif; fill: var(--green); }
+  .c-lbl { font: 700 12px "Montserrat", sans-serif; fill: var(--muted); }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 14px; justify-content: center; margin-top: 20px; }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; font-size: .76rem; font-weight: 600; color: var(--muted); }
+  .legend .dot { width: 9px; height: 9px; border-radius: 50%; }
+  .legend b { color: var(--ink); font-weight: 700; }
+
+  /* ---------- SHARE CTA ---------- */
+  .share-btn {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    width: 100%; margin-top: 30px; padding: 16px;
+    border: none; border-radius: 999px; cursor: pointer;
+    background: var(--green); color: #fff;
+    font: 800 1rem "Montserrat", sans-serif; letter-spacing: .01em;
+    transition: transform .15s ease, filter .2s ease;
+  }
+  .share-btn svg { width: 18px; height: 18px; }
+  .share-btn:hover { filter: brightness(1.08); transform: translateY(-2px); }
+  .share-btn:active { transform: translateY(0); }
+  .share-btn[disabled] { opacity: .7; cursor: progress; transform: none; }
+
+  /* ---------- SHARE PREVIEW SHEET ---------- */
+  .sheet {
+    position: fixed; inset: 0; z-index: 50;
+    display: flex; align-items: center; justify-content: center; padding: 24px;
+    background: rgba(0,0,0,.65); backdrop-filter: blur(6px);
+    animation: sheet-fade .25s ease;
+  }
+  .sheet[hidden] { display: none; }
+  @keyframes sheet-fade { from { opacity: 0; } to { opacity: 1; } }
+  .sheet-inner { position: relative; display: flex; flex-direction: column; align-items: center; gap: 18px; max-width: min(360px, 90vw); }
+  #share-preview {
+    width: 100%; border-radius: 18px; max-height: 70vh; object-fit: contain;
+    box-shadow: 0 24px 70px rgba(0,0,0,.55);
+  }
+  .sheet-actions { display: flex; gap: 12px; width: 100%; }
+  .sheet-btn {
+    flex: 1; text-align: center; text-decoration: none; cursor: pointer;
+    padding: 14px; border-radius: 999px; border: none;
+    font: 800 .95rem "Montserrat", sans-serif;
+    transition: filter .2s ease, transform .15s ease;
+  }
+  .sheet-btn:active { transform: translateY(1px); }
+  .sheet-btn.primary { background: var(--green); color: #fff; }
+  .sheet-btn.primary:hover { filter: brightness(1.08); }
+  .sheet-btn.ghost { background: rgba(255,255,255,.14); color: #fff; }
+  .sheet-btn.ghost:hover { background: rgba(255,255,255,.22); }
+  .sheet-close {
+    position: absolute; top: -14px; right: -8px; z-index: 1;
+    width: 36px; height: 36px; border-radius: 50%; border: none; cursor: pointer;
+    background: rgba(255,255,255,.16); color: #fff; font-size: 1.4rem; line-height: 1;
+  }
+  .sheet-close:hover { background: rgba(255,255,255,.28); }
+
+  footer { text-align: center; color: var(--muted); font-size: .72rem; font-weight: 500; margin-top: 24px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .card, .reveal { transition: none; }
+    .ring-grp.spin { animation: none; }
+  }
+</style>
+</head>
+<body>
+  <div class="card" id="card">
+    <div class="progress" id="progress">
+      <span></span><span></span><span></span><span></span>
+    </div>
+
+    <div class="head">
+      <img src="https://i.pravatar.cc/150?img=32" alt="@John avatar" />
+      <div>
+        <div class="who">@John</div>
+        <div class="since">Member since 2018</div>
+      </div>
+      <div class="year">2026 WRAPPED</div>
+      <button class="theme-toggle" id="theme-toggle" role="switch" aria-checked="false" aria-label="Toggle light mode" title="Toggle theme">
+        <span class="knob">
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></svg>
+        </span>
+      </button>
+    </div>
+
+    <!-- HERO: personality -->
+    <div class="hero">
+      <p class="eyebrow reveal" id="r-eyebrow">Your listening personality</p>
+      <div class="archetype reveal" id="r-archetype">The Sonic Explorer</div>
+      <p class="tagline reveal" id="r-tagline">"You don't follow trends — you find them first."</p>
+      <div class="traits" id="traits"></div>
+    </div>
+
+    <!-- break between personality and stats -->
+    <div class="break"><i></i></div>
+
+    <!-- MINUTES -->
+    <div class="minutes">
+      <p class="eyebrow reveal" id="r-min-eyebrow">Minutes this year</p>
+      <div class="bignum reveal" id="r-bignum" data-count="47832">0</div>
+      <span class="unit reveal" id="r-unit">≈ <b id="hours">0</b> hours of pure sound</span>
+
+      <div class="stat-row" id="stat-row">
+        <div class="stat reveal"><div class="n" data-count="342">0</div><div class="l">artists</div></div>
+        <div class="stat reveal"><div class="n" data-count="2847">0</div><div class="l">tracks</div></div>
+        <div class="stat reveal"><div class="n" data-count="23">0</div><div class="l">day streak</div></div>
+      </div>
+    </div>
+
+    <!-- TOP ARTISTS -->
+    <div class="artists">
+      <p class="eyebrow reveal" id="r-art-eyebrow">Top artists</p>
+      <div id="artist-list"></div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- GENRES: radial rings -->
+    <div class="genres">
+      <p class="eyebrow reveal" id="r-gen-eyebrow">Top genres</p>
+      <div class="rings-wrap reveal" id="r-rings">
+        <svg class="rings" viewBox="0 0 260 260" id="rings-svg">
+          <defs>
+            <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+              <feGaussianBlur stdDeviation="2.4" result="b" />
+              <feMerge><feMergeNode in="b" /><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+            </filter>
+          </defs>
+          <text class="c-pct" id="top-genre-pct" x="130" y="128" text-anchor="middle">0%</text>
+          <text class="c-lbl" id="top-genre-name" x="130" y="146" text-anchor="middle"></text>
+        </svg>
+        <div class="legend" id="legend"></div>
+      </div>
+    </div>
+
+    <button class="share-btn" id="share-btn" aria-label="Share your Wrapped">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M12 15V3"/><path d="M8 7l4-4 4 4"/></svg>
+      <span class="share-label">Share your Wrapped</span>
+    </button>
+
+    <footer>Wrapped for @John · 2026 · Made with 🎧</footer>
+  </div>
+
+  <!-- share preview sheet -->
+  <div class="sheet" id="sheet" hidden>
+    <div class="sheet-inner">
+      <button class="sheet-close" id="sheet-close" aria-label="Close">×</button>
+      <img id="share-preview" alt="Your 2026 Wrapped, ready to share" />
+      <div class="sheet-actions">
+        <a class="sheet-btn primary" id="dl-btn" download="john-2026-wrapped.png">Download</a>
+        <button class="sheet-btn ghost" id="native-share-btn" hidden>Share…</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+const DATA = {
+  top_artists: [
+    { name: "Radiohead", play_count: 312 },
+    { name: "Kendrick Lamar", play_count: 287 },
+    { name: "Khruangbin", play_count: 245 },
+    { name: "Floating Points", play_count: 198 },
+    { name: "Nils Frahm", play_count: 176 }
+  ],
+  top_genres: [
+    { name: "Indie Rock", percentage: 28 },
+    { name: "Electronic", percentage: 22 },
+    { name: "Hip Hop", percentage: 18 },
+    { name: "Jazz", percentage: 15 },
+    { name: "Classical", percentage: 9 },
+    { name: "Other", percentage: 8 }
+  ],
+  traits: ["Eclectic", "Deep Listener", "Night Owl", "Album Purist"]
+};
+
+// Ring colors live in CSS (--r0..--r5) so they restyle with the theme.
+// #1 pops green; the rest recede (white in dark, ink in light).
+const ringColor = (i) => `var(--r${i})`;
+
+const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- build traits ---------- */
+const traitsEl = document.getElementById("traits");
+DATA.traits.forEach(t => {
+  const el = document.createElement("span");
+  el.className = "trait reveal";
+  el.textContent = t;
+  traitsEl.appendChild(el);
+});
+
+/* ---------- build artists ---------- */
+const artistList = document.getElementById("artist-list");
+DATA.top_artists.forEach((a, i) => {
+  const row = document.createElement("div");
+  row.className = "row reveal";
+  row.innerHTML = `
+    <span class="rank">${i + 1}</span>
+    <span class="name">${a.name}</span>
+    <span class="meta">${a.play_count} plays</span>`;
+  artistList.appendChild(row);
+});
+
+/* ---------- build genre rings ---------- */
+const svg = document.getElementById("rings-svg");
+const CX = 130, CY = 130, GAP = 18, SW = 12, BASE_R = 116;
+const maxPct = Math.max(...DATA.top_genres.map(g => g.percentage));
+const rings = [];
+const SVGNS = "http://www.w3.org/2000/svg";
+
+DATA.top_genres.forEach((g, i) => {
+  const r = BASE_R - i * GAP;
+  const C = 2 * Math.PI * r;
+  // ratio preserved across genres (normalized to the top genre)
+  const target = (g.percentage / maxPct) * C;
+
+  const bg = document.createElementNS(SVGNS, "circle");
+  bg.setAttribute("class", "ring-bg");
+  bg.setAttribute("cx", CX); bg.setAttribute("cy", CY); bg.setAttribute("r", r);
+  bg.setAttribute("stroke-width", SW);
+  svg.appendChild(bg);
+
+  // group holds the arc + its "planet" so they orbit together
+  const grp = document.createElementNS(SVGNS, "g");
+  grp.setAttribute("class", "ring-grp");
+  grp.setAttribute("transform", `rotate(-90 ${CX} ${CY})`); // baseline: start at 12 o'clock
+
+  const arc = document.createElementNS(SVGNS, "circle");
+  arc.setAttribute("class", "ring");
+  arc.setAttribute("cx", CX); arc.setAttribute("cy", CY); arc.setAttribute("r", r);
+  arc.setAttribute("stroke-width", SW);
+  arc.style.stroke = ringColor(i);
+  arc.setAttribute("stroke-dasharray", C);
+  arc.setAttribute("stroke-dashoffset", C);                 // start empty
+  grp.appendChild(arc);
+
+  // luminous point at the leading end of the arc (clockwise from the start)
+  const theta = (g.percentage / maxPct) * 2 * Math.PI;
+  const dot = document.createElementNS(SVGNS, "circle");
+  dot.setAttribute("class", "planet");
+  dot.setAttribute("cx", CX + r * Math.cos(theta));
+  dot.setAttribute("cy", CY + r * Math.sin(theta));
+  dot.setAttribute("r", SW * 0.6);
+  dot.setAttribute("filter", "url(#glow)");
+  dot.style.fill = ringColor(i);
+  grp.appendChild(dot);
+
+  svg.appendChild(grp);
+
+  rings.push({ arc, grp, dot, C, target });
+});
+
+/* legend */
+const legend = document.getElementById("legend");
+DATA.top_genres.forEach((g, i) => {
+  const el = document.createElement("span");
+  el.innerHTML = `<span class="dot" style="background:${ringColor(i)}"></span><b>${g.name}</b> ${g.percentage}%`;
+  legend.appendChild(el);
+});
+document.getElementById("top-genre-name").textContent = DATA.top_genres[0].name;
+
+/* ---------- animation helpers ---------- */
+const animateCount = (el, dur = 1300) => {
+  const target = +el.dataset.count;
+  const start = performance.now();
+  const step = (now) => {
+    const p = Math.min((now - start) / dur, 1);
+    const eased = 1 - Math.pow(1 - p, 3);
+    el.textContent = Math.round(target * eased).toLocaleString();
+    if (p < 1) requestAnimationFrame(step);
+    else el.textContent = target.toLocaleString();
+  };
+  requestAnimationFrame(step);
+};
+const countTo = (el, target, dur = 1100) => {
+  const start = performance.now();
+  const step = (now) => {
+    const p = Math.min((now - start) / dur, 1);
+    el.textContent = Math.round(target * (1 - Math.pow(1 - p, 3)));
+    if (p < 1) requestAnimationFrame(step);
+    else el.textContent = target;
+  };
+  requestAnimationFrame(step);
+};
+const show = (el) => el.classList.add("in");
+const fillSeg = (i) => document.getElementById("progress").children[i]?.classList.add("fill");
+
+function fillRings() {
+  rings.forEach((ring, i) => {
+    setTimeout(() => {
+      ring.arc.style.strokeDashoffset = ring.C - ring.target;
+    }, i * 130);
+    if (!reduced) {
+      // inner rings orbit faster than outer ones (like inner planets)
+      ring.grp.style.animationDuration = (48 - i * 6) + "s";
+      ring.grp.style.animationDelay = (i * 0.13 + 1.1) + "s"; // start once it has filled
+      ring.grp.classList.add("spin");
+      setTimeout(() => ring.dot.classList.add("lit"), i * 130 + 1100); // planet appears at the tip
+    }
+  });
+  countTo(document.getElementById("top-genre-pct"), DATA.top_genres[0].percentage);
+  // append the % sign once it lands
+  setTimeout(() => {
+    const el = document.getElementById("top-genre-pct");
+    el.textContent = DATA.top_genres[0].percentage + "%";
+  }, 1150);
+}
+
+function revealEverything() {
+  document.querySelectorAll(".reveal").forEach(show);
+  document.querySelectorAll(".progress span").forEach(s => s.classList.add("fill"));
+  animateCount(document.getElementById("r-bignum"));
+  document.querySelectorAll("#stat-row [data-count]").forEach(el => animateCount(el));
+  document.getElementById("hours").textContent = Math.round(47832 / 60).toLocaleString();
+  rings.forEach(r => { r.arc.style.strokeDashoffset = r.C - r.target; r.dot.classList.add("lit"); });
+  document.getElementById("top-genre-pct").textContent = DATA.top_genres[0].percentage + "%";
+}
+
+/* ---------- theme toggle (Spotify-dark ⇄ editorial-light) ---------- */
+(function () {
+  const root = document.documentElement;
+  const toggle = document.getElementById("theme-toggle");
+  const sync = () => {
+    const light = root.getAttribute("data-theme") === "light";
+    toggle.setAttribute("aria-checked", String(light));
+    toggle.setAttribute("aria-label", light ? "Switch to dark mode" : "Switch to light mode");
+  };
+  sync(); // reflect the theme the head script already applied
+  toggle.addEventListener("click", () => {
+    const next = root.getAttribute("data-theme") === "light" ? "dark" : "light";
+    root.setAttribute("data-theme", next);
+    try { localStorage.setItem("wrapped-theme", next); } catch (e) {}
+    sync();
+  });
+})();
+
+/* ---------- the build sequence (the "wow" moment) ---------- */
+window.addEventListener("load", () => {
+  const card = document.getElementById("card");
+  card.classList.add("in");
+
+  if (reduced) { revealEverything(); return; }
+
+  const at = (ms, fn) => setTimeout(fn, ms);
+
+  // 1) ARCHETYPE fades in first
+  at(300, () => { show(document.getElementById("r-eyebrow")); });
+  at(450, () => { show(document.getElementById("r-archetype")); fillSeg(0); });
+  at(800, () => show(document.getElementById("r-tagline")));
+  document.querySelectorAll("#traits .trait").forEach((t, i) => at(1000 + i * 90, () => show(t)));
+
+  // 2) MINUTES + STATS count up from zero
+  at(1550, () => {
+    show(document.getElementById("r-min-eyebrow"));
+    show(document.getElementById("r-bignum"));
+    show(document.getElementById("r-unit"));
+    fillSeg(1);
+    animateCount(document.getElementById("r-bignum"));
+    countTo(document.getElementById("hours"), Math.round(47832 / 60));
+  });
+  document.querySelectorAll("#stat-row .stat").forEach((s, i) => at(2100 + i * 120, () => {
+    show(s);
+    animateCount(s.querySelector("[data-count]"));
+  }));
+
+  // 3) TOP ARTISTS slide in
+  at(2700, () => { show(document.getElementById("r-art-eyebrow")); fillSeg(2); });
+  document.querySelectorAll("#artist-list .row").forEach((r, i) => at(2800 + i * 100, () => show(r)));
+
+  // 4) GENRE RINGS fill with a staggered delay
+  at(3700, () => {
+    show(document.getElementById("r-gen-eyebrow"));
+    show(document.getElementById("r-rings"));
+    fillSeg(3);
+    fillRings();
+  });
+});
+
+/* ---------- SHARE: compose a 9:16 story PNG from the data ---------- */
+async function buildShareCanvas() {
+  if (document.fonts && document.fonts.ready) { await document.fonts.ready; }
+
+  const W = 1080, H = 1920;
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d");
+
+  const isLight = document.documentElement.getAttribute("data-theme") === "light";
+  const ink   = isLight ? "#1a1a1a" : "#ffffff";
+  const muted = isLight ? "#6b6b6b" : "#b3b3b3";
+  const green = isLight ? "#15833c" : "#1db954";
+  const line  = isLight ? "rgba(0,0,0,.12)" : "rgba(255,255,255,.12)";
+  const bg    = isLight ? "#faf7f2" : "#191414";
+  const recede = (a) => (isLight ? `rgba(26,26,26,${a})` : `rgba(255,255,255,${a})`);
+  const PAD = 96;
+
+  // background + green glow
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  const glow = ctx.createRadialGradient(W / 2, -120, 80, W / 2, -120, 950);
+  glow.addColorStop(0, isLight ? "rgba(29,185,84,.16)" : "rgba(29,185,84,.30)");
+  glow.addColorStop(1, "rgba(29,185,84,0)");
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, W, 950);
+
+  const font = (w, s) => { ctx.font = `${w} ${s}px Montserrat, "Helvetica Neue", sans-serif`; };
+  const spaced = (px) => { try { ctx.letterSpacing = px + "px"; } catch (e) {} };
+  const eyebrow = (str, y) => {
+    font(800, 26); ctx.fillStyle = green; ctx.textAlign = "left"; spaced(4);
+    ctx.fillText(str.toUpperCase(), PAD, y); spaced(0);
+  };
+  const wrap = (str, x, y, maxW, lh) => {
+    const words = str.split(" "); let l = "";
+    for (const w of words) {
+      const t = l ? l + " " + w : w;
+      if (ctx.measureText(t).width > maxW && l) { ctx.fillText(l, x, y); l = w; y += lh; }
+      else l = t;
+    }
+    ctx.fillText(l, x, y); return y;
+  };
+
+  // header
+  let y = 150;
+  font(800, 30); ctx.fillStyle = green; ctx.textAlign = "left"; spaced(5);
+  ctx.fillText("2026 WRAPPED", PAD, y); spaced(0);
+  font(700, 30); ctx.fillStyle = muted; ctx.textAlign = "right";
+  ctx.fillText("@John", W - PAD, y); ctx.textAlign = "left";
+
+  // hero / personality
+  y = 320; eyebrow("Your listening personality", y);
+  y += 110; font(900, 112); ctx.fillStyle = ink;
+  y = wrap("The Sonic Explorer", PAD, y, W - 2 * PAD, 118);
+  y += 70; font(500, 40); ctx.fillStyle = muted;
+  y = wrap("“You don’t follow trends — you find them first.”", PAD, y, W - 2 * PAD, 54);
+  y += 64; font(700, 28); ctx.fillStyle = ink;
+  ctx.fillText(DATA.traits.join("   •   "), PAD, y);
+
+  // divider
+  y += 70; ctx.strokeStyle = line; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(PAD, y); ctx.lineTo(W - PAD, y); ctx.stroke();
+
+  // minutes
+  y += 96; eyebrow("Minutes this year", y);
+  y += 150; font(900, 150); ctx.fillStyle = ink;
+  ctx.fillText("47,832", PAD, y);
+  y += 56; font(500, 36); ctx.fillStyle = muted;
+  ctx.fillText("≈ 797 hours of pure sound", PAD, y);
+
+  // stat row
+  y += 110;
+  const stats = [["342", "artists"], ["2,847", "tracks"], ["23", "day streak"]];
+  const colW = (W - 2 * PAD) / 3;
+  stats.forEach((s, i) => {
+    const cx = PAD + colW * i + colW / 2; ctx.textAlign = "center";
+    font(800, 58); ctx.fillStyle = ink; ctx.fillText(s[0], cx, y);
+    font(600, 28); ctx.fillStyle = muted; ctx.fillText(s[1], cx, y + 46);
+  });
+  ctx.textAlign = "left";
+
+  // divider
+  y += 110; ctx.strokeStyle = line; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(PAD, y); ctx.lineTo(W - PAD, y); ctx.stroke();
+
+  // two columns: artists (left) + genre rings (right)
+  const colTop = y + 90;
+  eyebrow("Top artists", colTop);
+  let ay = colTop + 76; font(700, 38);
+  DATA.top_artists.forEach((a, i) => {
+    ctx.textAlign = "left"; ctx.fillStyle = muted; font(800, 34);
+    ctx.fillText(String(i + 1), PAD, ay);
+    ctx.fillStyle = ink; font(700, 36);
+    ctx.fillText(a.name, PAD + 54, ay);
+    ay += 70;
+  });
+
+  // right-column header, aligned with "Top artists" on the left
+  const cx = W - PAD - 175;
+  font(800, 26); ctx.fillStyle = green; ctx.textAlign = "center"; spaced(4);
+  ctx.fillText("TOP GENRES", cx, colTop); spaced(0); ctx.textAlign = "left";
+
+  // rings on the right
+  const cyR = colTop + 200, outerR = 168, gap = 22, sw = 15;
+  const maxPct = Math.max(...DATA.top_genres.map(g => g.percentage));
+  const alphas = [1, .82, .62, .46, .34, .24];
+  ctx.lineCap = "round";
+  DATA.top_genres.forEach((g, i) => {
+    const r = outerR - i * gap;
+    ctx.beginPath(); ctx.arc(cx, cyR, r, 0, Math.PI * 2);
+    ctx.strokeStyle = recede(.07); ctx.lineWidth = sw; ctx.stroke();
+    const start = -Math.PI / 2, end = start + (g.percentage / maxPct) * Math.PI * 2;
+    const col = i === 0 ? green : recede(alphas[i]);
+    ctx.beginPath(); ctx.arc(cx, cyR, r, start, end);
+    ctx.strokeStyle = col; ctx.lineWidth = sw; ctx.stroke();
+    // luminous point at the arc's leading end
+    ctx.save();
+    ctx.shadowColor = col; ctx.shadowBlur = 16;
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.arc(cx + r * Math.cos(end), cyR + r * Math.sin(end), sw * 0.62, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  });
+  ctx.textAlign = "center";
+  font(900, 56); ctx.fillStyle = green;
+  ctx.fillText(DATA.top_genres[0].percentage + "%", cx, cyR + 8);
+  font(700, 24); ctx.fillStyle = muted;
+  ctx.fillText(DATA.top_genres[0].name, cx, cyR + 46);
+
+  // footer watermark — "@John" (green) + rest (muted), centered as one unit
+  ctx.textAlign = "left";
+  const wmName = "@John", wmRest = "  ·  made with Wrapped · 2026";
+  font(700, 26); const wName = ctx.measureText(wmName).width;
+  font(600, 26); const wRest = ctx.measureText(wmRest).width;
+  const wmX = (W - (wName + wRest)) / 2, wmY = H - 90;
+  font(700, 26); ctx.fillStyle = green; ctx.fillText(wmName, wmX, wmY);
+  font(600, 26); ctx.fillStyle = muted; ctx.fillText(wmRest, wmX + wName, wmY);
+
+  return cv;
+}
+
+/* ---------- SHARE: wire the button, sheet, and native share ---------- */
+(function () {
+  const btn = document.getElementById("share-btn");
+  const label = btn.querySelector(".share-label");
+  const sheet = document.getElementById("sheet");
+  const preview = document.getElementById("share-preview");
+  const dlBtn = document.getElementById("dl-btn");
+  const nativeBtn = document.getElementById("native-share-btn");
+  const closeBtn = document.getElementById("sheet-close");
+  let currentBlob = null;
+
+  const canvasToBlob = (cv) => new Promise(res => cv.toBlob(res, "image/png"));
+  const openSheet = () => { sheet.hidden = false; document.body.style.overflow = "hidden"; };
+  const closeSheet = () => { sheet.hidden = true; document.body.style.overflow = ""; };
+
+  btn.addEventListener("click", async () => {
+    btn.disabled = true; label.textContent = "Preparing…";
+    try {
+      const cv = await buildShareCanvas();
+      currentBlob = await canvasToBlob(cv);
+      const file = new File([currentBlob], "john-2026-wrapped.png", { type: "image/png" });
+      const canShareFile = navigator.canShare && navigator.canShare({ files: [file] });
+
+      // Mobile: hand straight to the native share sheet if it accepts files.
+      if (canShareFile) {
+        try {
+          await navigator.share({ files: [file], title: "My 2026 Wrapped", text: "My year in music 🎧" });
+          return; // shared; no need for the preview sheet
+        } catch (e) {
+          if (e && e.name === "AbortError") return; // user cancelled
+          // otherwise fall through to the preview sheet
+        }
+      }
+
+      // Desktop / no file-share: show a preview with Download (+ Share if available).
+      const url = URL.createObjectURL(currentBlob);
+      preview.src = url;
+      dlBtn.href = url;
+      nativeBtn.hidden = !canShareFile;
+      openSheet();
+    } catch (e) {
+      console.error(e);
+      label.textContent = "Couldn’t generate — try again";
+      setTimeout(() => { label.textContent = "Share your Wrapped"; }, 2200);
+    } finally {
+      // restore unless we left the error message up
+      if (label.textContent === "Preparing…") label.textContent = "Share your Wrapped";
+      btn.disabled = false;
+    }
+  });
+
+  nativeBtn.addEventListener("click", async () => {
+    if (!currentBlob) return;
+    const file = new File([currentBlob], "john-2026-wrapped.png", { type: "image/png" });
+    try { await navigator.share({ files: [file], title: "My 2026 Wrapped", text: "My year in music 🎧" }); }
+    catch (e) { /* cancelled or unsupported */ }
+  });
+
+  closeBtn.addEventListener("click", closeSheet);
+  sheet.addEventListener("click", (e) => { if (e.target === sheet) closeSheet(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !sheet.hidden) closeSheet(); });
+})();
+</script>
+</body>
+</html>

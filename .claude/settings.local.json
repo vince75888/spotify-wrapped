@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install *)",
+      "Bash(node -e \"require\\('docx'\\); console.log\\('ok'\\)\")",
+      "Bash(npm root *)",
+      "Bash(node -e \"const m = require\\('$\\(npm root -g\\)/docx'\\); console.log\\('ok'\\)\")",
+      "Bash(python3.12 \"/Users/vincent/Library/Application Support/Claude/local-agent-mode-sessions/skills-plugin/8f5ae4f9-1d39-4f76-b220-9a90e0877e08/16235d2e-e808-43da-8654-3a18e06c2970/skills/docx/scripts/office/validate.py\" wrapped-feature-spec.docx)",
+      "Bash(python3.11 \"/Users/vincent/Library/Application Support/Claude/local-agent-mode-sessions/skills-plugin/8f5ae4f9-1d39-4f76-b220-9a90e0877e08/16235d2e-e808-43da-8654-3a18e06c2970/skills/docx/scripts/office/validate.py\" wrapped-feature-spec.docx)",
+      "Bash(ls /usr/local/bin/python* /opt/homebrew/bin/python* 2>/dev/null && python3 --version)",
+      "Bash(which python3 *)",
+      "Bash(vercel --version)",
+      "Bash(npm --version)",
+      "Bash(vercel --prod --yes --scope vince-project-spotify)",
+      "Bash(gh auth *)",
+      "Bash(echo \"EXIT:$?\")",
+      "Bash(vercel whoami *)",
+      "Bash(echo \"RC=$?\")",
+      "Bash(echo \"GIT_RC=$?\")",
+      "Bash(echo \"ISREPO_RC=$?\")",
+      "Bash(git -C \"/Users/vincent/Desktop/claude-code-test/Spotify\" status -s)",
+      "Bash(gh repo *)",
+      "Bash(git config *)",
+      "Bash(git init *)",
+      "Bash(git add *)"
+    ]
+  }
+}
